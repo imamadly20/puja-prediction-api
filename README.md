@@ -129,8 +129,8 @@ Contoh lengkap (51 baris riwayat): `contoh/predict_etadex.json`.
 ```json
 {
   "nama_obat": "Etadex",
-  "perkiraan_sisa_hari": 7,
-  "model": "ma4",
+  "perkiraan_sisa_hari": 6,
+  "model": "ses",
   "status": "ok"
 }
 ```
@@ -160,7 +160,7 @@ Contoh lengkap (51 baris riwayat): `contoh/predict_etadex.json`.
 
 1. **Seri mingguan.** Pemakaian harian dijumlahkan per blok 7 hari, dihitung mundur dari `tanggal_acuan`, sehingga minggu terakhir tidak pernah parsial. Hari tanpa catatan dihitung 0.
 2. **Cek kecukupan data.** Kurang dari 8 minggu → `data_tidak_cukup`.
-3. **Ramalan minggu depan.** Memakai model yang tertulis di `app/model_config.json` (saat ini `ma4`).
+3. **Ramalan minggu depan.** Memakai model yang tertulis di `app/model_config.json` (saat ini `ses`).
 4. **Sisa hari.** `stok_saat_ini / (ramalan_mingguan / 7)`, dibulatkan ke bawah.
 
 Model yang tersedia di `app/forecast.py`:
@@ -168,14 +168,14 @@ Model yang tersedia di `app/forecast.py`:
 | Nama | Penjelasan |
 |---|---|
 | `naive` | pemakaian minggu terakhir |
-| `ma4` | rata-rata 4 minggu terakhir (**baseline dan model terpilih**) |
+| `ma4` | rata-rata 4 minggu terakhir (**baseline**, juga cadangan bila `ses` gagal) |
 | `ma8` | rata-rata 8 minggu terakhir |
-| `ses` | exponential smoothing sederhana (statsmodels) |
+| `ses` | exponential smoothing sederhana, statsmodels (**model terpilih**) |
 | `ets_damped` | exponential smoothing tren teredam (statsmodels) |
 
 Bila statsmodels tidak terpasang atau pelatihan gagal, otomatis dipakai `ma4`. Nilai `model` pada respons selalu menunjukkan model yang benar-benar dipakai.
 
-**Mengganti model:** ubah nilai `"model"` di `app/model_config.json` (misalnya `"ses"`), lalu jalankan ulang server. Tidak perlu mengubah kode.
+**Mengganti model:** ubah nilai `"model"` di `app/model_config.json` (misalnya `"ma4"`), lalu jalankan ulang server. Tidak perlu mengubah kode.
 
 **Menambah obat:** tambahkan namanya ke daftar `"obat"` di file yang sama. Daftar kosong berarti semua nama obat diterima.
 
@@ -187,7 +187,7 @@ Syarat capstone: minimal dua model dengan metrik yang sama, lengkap dengan basel
 
 ### A. Evaluasi mingguan (notebook)
 
-`notebooks/model_prediksi_stok.ipynb` mengevaluasi `ma4`, `ma8`, `ses`, dan `ets_damped` dengan **rolling-origin** (8 minggu uji), metrik **MAE, RMSE, dan MASE**. Aturan pemilihan: MASE median terendah, dan `ma4` dipilih bila selisihnya ≤ 0,02 dari yang terbaik. Hasilnya: **tidak ada model yang jelas mengalahkan baseline**, sehingga `ma4` dipilih karena paling sederhana. Angka lengkap ada di notebook dan pada bagian `metrik` di `app/model_config.json`.
+`notebooks/model_prediksi_stok.ipynb` mengevaluasi `ma4`, `ma8`, `ses`, dan `ets_damped` dengan **rolling-origin** (8 minggu uji), metrik **MAE, RMSE, dan MASE**. Hasilnya: **selisih antar model kecil dan tidak ada yang jelas mengalahkan baseline**. Angka lengkap ada di notebook dan pada bagian `metrik` di `app/model_config.json`. Pemilihan akhir mempertimbangkan juga evaluasi B di bawah.
 
 ### B. Evaluasi satu protokol dengan Random Forest (`ml/regresi`)
 
@@ -223,7 +223,8 @@ Tabel lengkap per obat: `ml/regresi/hasil_perbandingan.csv`. ses dan ets_damped 
 
 - Menurut MAE semua model berada dalam ±4% dari baseline. **Random Forest tidak mengalahkan baseline.**
 - `ses` paling baik pada galat total 28 hari (lebih baik dari baseline pada 7 dari 8 obat, median rasio 0,64), tetapi sedikit lebih buruk pada MAE.
-- Data dummy tidak memiliki pola waktu, sehingga selisih antar model kecil dan belum bisa dianggap kesimpulan. Model terpilih saat ini adalah **`ma4`** karena paling sederhana dan mudah dijelaskan; `ses` dan `ets_damped` menjadi kandidat saat data asli tersedia.
+- **Model terpilih: `ses`**, disepakati tim. Alasannya galat total 28 hari paling rendah, metrik yang paling dekat dengan keluaran API (stok habis dalam berapa hari). Kekurangannya: MAE sedikit lebih buruk dari baseline (rasio 1,034).
+- Data dummy tidak memiliki pola waktu, sehingga selisih antar model kecil dan belum bisa dianggap kesimpulan. Pilihan ini **harus dievaluasi ulang** saat data asli tersedia. `ma4` tetap menjadi baseline dan cadangan otomatis bila `ses` gagal dilatih.
 
 ---
 
@@ -239,7 +240,7 @@ Pengujian endpoint dilakukan manual lewat `/docs` dan dicatat di worksheet pengu
 
 | No | Skenario | Hasil yang diharapkan |
 |---|---|---|
-| 1 | Etadex, 51 baris riwayat, `tanggal_acuan` 2026-08-11 | 200, `perkiraan_sisa_hari: 7`, `model: ma4`, `status: ok` |
+| 1 | Etadex, 51 baris riwayat, `tanggal_acuan` 2026-08-11 | 200, `perkiraan_sisa_hari: 6`, `model: ses`, `status: ok` |
 | 2 | `nama_obat: "xyz"` | 404, `HTTP_404` |
 | 3 | `riwayat_pemakaian: []` | 422, `INPUT_TIDAK_VALID` |
 | 4 | Etadex, 3 baris riwayat | 200, `perkiraan_sisa_hari: null`, `status: data_tidak_cukup` |
