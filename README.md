@@ -31,8 +31,10 @@ puja-prediction-api/
 │   ├── forecast.py          # logika prediksi: seri mingguan, model, sisa hari
 │   ├── model_config.json    # model terpilih + daftar obat yang dimodelkan (keluaran notebook)
 │   ├── keamanan.py          # kunci akses opsional (header X-API-Key) untuk /predict
+│   ├── ringkasan.py         # ringkasan stok: templat, pemeriksa angka, prompt, perakit, panggil_llm
 │   └── routers/
-│       └── predict.py       # endpoint POST /predict
+│       ├── predict.py       # endpoint POST /predict
+│       └── ringkasan.py     # endpoint POST /ringkasan
 ├── notebooks/
 │   ├── model_prediksi_stok.ipynb   # pembersihan data, evaluasi model, penulisan model_config.json
 │   └── Data dummy stok obat.xlsx   # data dummy resmi (10 sheet)
@@ -89,7 +91,9 @@ python -m pip install -r requirements-dev.txt
 |---|---|---|
 | `ALLOWED_ORIGINS` | Daftar asal (CORS) yang boleh memanggil API, dipisah koma | `http://localhost:3000,https://situs-fullstack.example` |
 | `PORT` | Port server (diisi otomatis oleh Render) | `8000` |
-| `API_KEY` | Opsional. Jika diisi, `/predict` wajib menyertakan header `X-API-Key` yang sama. Kosong = API terbuka. `/health` tidak dilindungi | `rahasia-panjang` |
+| `API_KEY` | Opsional. Jika diisi, `/predict` dan `/ringkasan` wajib menyertakan header `X-API-Key` yang sama. Kosong = API terbuka. `/health` tidak dilindungi | `rahasia-panjang` |
+| `RINGKASAN_AI` | `aktif` memakai model bahasa untuk `/ringkasan`; selain itu (bawaan `nonaktif`) selalu templat tanpa AI. Aktifkan hanya untuk demo dengan data dummy | `nonaktif` |
+| `GEMINI_API_KEY` | Kunci API model bahasa, hanya dibaca jika `RINGKASAN_AI=aktif`. Jangan di-commit | (rahasia) |
 
 Jangan commit file `.env`.
 
@@ -161,6 +165,37 @@ Contoh lengkap (51 baris riwayat): `contoh/predict_etadex.json`.
 | Obat tidak ada di daftar model | 404 | `HTTP_404` |
 | Body tidak valid (field hilang, riwayat kosong, nilai negatif, dsb.) | 422 | `INPUT_TIDAK_VALID` (dengan `detail`) |
 | Kunci akses salah atau hilang (hanya jika `API_KEY` diisi) | 401 | `HTTP_401` |
+
+### `POST /ringkasan` (ringkasan kondisi stok)
+
+Menyusun beberapa kalimat untuk kartu di atas dashboard. **Angka dan status berasal dari backend dan model prediksi; AI hanya menyusun kalimat.**
+
+Request (backend mengirim hasil perhitungan, bukan riwayat transaksi):
+
+```json
+{
+  "obat": [
+    {"nama": "Etadex", "sisa_stok": 100, "status": "menipis", "perkiraan_sisa_hari": 7},
+    {"nama": "Betahistine", "sisa_stok": 0, "status": "habis", "perkiraan_sisa_hari": null}
+  ]
+}
+```
+
+`status` harus `aman`, `menipis`, atau `habis` (ditentukan backend). `perkiraan_sisa_hari` boleh `null`. Minimal 1 obat, maksimal 200.
+
+Response 200:
+
+```json
+{
+  "ringkasan": "1 obat sudah habis: Betahistine. 1 obat menipis: Etadex. Etadex diperkirakan habis dalam 7 hari.",
+  "sumber": "templat",
+  "dibuat_pada": "2026-12-06T03:00:00Z"
+}
+```
+
+`sumber` bernilai `llm` (disusun model bahasa dan lolos pemeriksaan angka) atau `templat` (tanpa AI). Antarmuka sebaiknya menampilkan penandanya. Error: 422 `INPUT_TIDAK_VALID`, dan 401 jika `API_KEY` diisi.
+
+Aturan: AI hanya aktif jika `RINGKASAN_AI=aktif`. Setiap kegagalan (error, timeout, kuota habis, jawaban kosong, atau angka yang tidak cocok dengan data) otomatis menghasilkan templat, jadi endpoint selalu menjawab 200. Hasil AI yang lolos disimpan sementara (cache) menurut isi data. **Status: `panggil_llm` di `app/ringkasan.py` belum diisi, sehingga saat ini selalu templat.**
 
 ---
 
@@ -246,7 +281,7 @@ Tabel lengkap per obat: `ml/regresi/hasil_perbandingan.csv`. ses dan ets_damped 
 python -m pytest
 ```
 
-Menjalankan 30 uji otomatis: `tests/test_api.py` (endpoint, validasi, kunci akses, sakelar daftar obat), `tests/test_forecast.py` (seri mingguan, aturan data kurang, batas hasil), dan `ml/regresi/tests/` (model Random Forest).
+Menjalankan 59 uji otomatis: `tests/test_api.py` (endpoint, validasi, kunci akses, sakelar daftar obat), `tests/test_forecast.py` (seri mingguan, aturan data kurang, batas hasil), `tests/test_ringkasan.py` (templat, pemeriksa angka, sakelar, cadangan, cache, endpoint), dan `ml/regresi/tests/` (model Random Forest).
 
 Skenario pengujian endpoint yang juga dicatat di worksheet pengujian (semuanya sudah ada di `tests/test_api.py`):
 
