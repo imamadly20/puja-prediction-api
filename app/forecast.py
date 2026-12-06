@@ -27,6 +27,11 @@ except ImportError:  # pragma: no cover
     ADA_STATSMODELS = False
 
 MIN_MINGGU = 8  # riwayat minimal (minggu) agar prediksi dikeluarkan
+# Minimal jumlah minggu yang punya catatan pemakaian > 0. Tanpa ini, beberapa catatan yang
+# tersebar di rentang panjang menghasilkan laju mendekati 0 dan sisa hari yang tidak masuk akal.
+MIN_MINGGU_BERPEMAKAIAN = 4
+# Perkiraan di atas batas ini (hari) dianggap "tanpa pemakaian": stok tidak akan habis dalam waktu dekat.
+BATAS_HARI = 365
 
 
 class Hasil(NamedTuple):
@@ -110,12 +115,21 @@ def hitung_sisa_hari(
     riwayat: Iterable[tuple[date, float]],
     model: str = "ma4",
     acuan: Optional[date] = None,
+    min_minggu: int = MIN_MINGGU,
+    min_minggu_berpemakaian: int = MIN_MINGGU_BERPEMAKAIAN,
+    batas_hari: int = BATAS_HARI,
 ) -> Hasil:
     y = seri_mingguan(riwayat, acuan)
-    if len(y) < MIN_MINGGU:
+    minggu_berpemakaian = sum(1 for v in y if v > 0)
+    # Data kurang jika riwayatnya pendek, atau ada pemakaian tetapi hanya di sedikit minggu.
+    # (Jika tidak ada pemakaian sama sekali selama >= min_minggu, itu "tanpa_pemakaian", bukan data kurang.)
+    if len(y) < min_minggu or 0 < minggu_berpemakaian < min_minggu_berpemakaian:
         return Hasil(None, "tidak_ada", "data_tidak_cukup")
     per_minggu, dipakai = ramal_mingguan(y, model)
     laju_harian = per_minggu / 7
     if laju_harian <= 1e-9:
         return Hasil(None, dipakai, "tanpa_pemakaian")
-    return Hasil(int(stok / laju_harian), dipakai, "ok")
+    sisa_hari = stok / laju_harian
+    if sisa_hari > batas_hari:  # terlalu jauh untuk bermakna
+        return Hasil(None, dipakai, "tanpa_pemakaian")
+    return Hasil(int(sisa_hari), dipakai, "ok")

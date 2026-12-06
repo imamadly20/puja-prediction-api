@@ -32,7 +32,7 @@ def buat_fitur(seri):
     d["lag_7"] = d["y"].shift(7)
     d["rata_7"] = d["y"].shift(1).rolling(7).mean()
     d["rata_28"] = d["y"].shift(1).rolling(28).mean()
-    d["hari"] = d.index.dayofweek
+    d["hari"] = d.index.day_of_week
     return d.dropna()
 
 
@@ -61,7 +61,7 @@ class ModelRegresiRF:
         hasil = []
         for _ in range(n_hari):
             tgl = tgl + pd.Timedelta(days=1)
-            x = np.array([[h[-1], h[-7], np.mean(h[-7:]), np.mean(h[-28:]), tgl.dayofweek]])
+            x = np.array([[h[-1], h[-7], np.mean(h[-7:]), np.mean(h[-28:]), tgl.day_of_week]])
             p = max(float(self.model.predict(x)[0]), 0.0)
             hasil.append(p)
             h.append(p)  # ramalan menjadi fitur untuk hari berikutnya

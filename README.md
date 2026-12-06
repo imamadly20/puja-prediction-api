@@ -30,6 +30,7 @@ puja-prediction-api/
 │   ├── schemas.py           # skema request/response (Pydantic)
 │   ├── forecast.py          # logika prediksi: seri mingguan, model, sisa hari
 │   ├── model_config.json    # model terpilih + daftar obat yang dimodelkan (keluaran notebook)
+│   ├── keamanan.py          # kunci akses opsional (header X-API-Key) untuk /predict
 │   └── routers/
 │       └── predict.py       # endpoint POST /predict
 ├── notebooks/
@@ -42,6 +43,9 @@ puja-prediction-api/
 │   └── tests/                       # pytest untuk model_regresi.py
 ├── contoh/
 │   └── predict_etadex.json  # contoh body request untuk /predict
+├── tests/                   # pytest untuk API dan logika prediksi (test_api.py, test_forecast.py)
+├── CHANGELOG.md             # catatan perubahan dan alasannya
+├── pytest.ini
 ├── requirements.txt         # dependensi untuk menjalankan API
 ├── requirements-dev.txt     # tambahan untuk notebook dan evaluasi
 └── README.md
@@ -77,7 +81,6 @@ Untuk notebook dan perbandingan model:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-python -m pip install scikit-learn pytest      # dibutuhkan ml/regresi
 ```
 
 ### Variabel lingkungan
@@ -86,6 +89,7 @@ python -m pip install scikit-learn pytest      # dibutuhkan ml/regresi
 |---|---|---|
 | `ALLOWED_ORIGINS` | Daftar asal (CORS) yang boleh memanggil API, dipisah koma | `http://localhost:3000,https://situs-fullstack.example` |
 | `PORT` | Port server (diisi otomatis oleh Render) | `8000` |
+| `API_KEY` | Opsional. Jika diisi, `/predict` wajib menyertakan header `X-API-Key` yang sama. Kosong = API terbuka. `/health` tidak dilindungi | `rahasia-panjang` |
 
 Jangan commit file `.env`.
 
@@ -131,17 +135,20 @@ Contoh lengkap (51 baris riwayat): `contoh/predict_etadex.json`.
   "nama_obat": "Etadex",
   "perkiraan_sisa_hari": 6,
   "model": "ses",
-  "status": "ok"
+  "status": "ok",
+  "sudah_dievaluasi": true
 }
 ```
 
 | `status` | Arti | `perkiraan_sisa_hari` | `model` |
 |---|---|---|---|
 | `ok` | prediksi berhasil | bilangan bulat ≥ 0 | model yang dipakai |
-| `data_tidak_cukup` | riwayat kurang dari 8 minggu | `null` | `tidak_ada` |
-| `tanpa_pemakaian` | perkiraan pemakaian mendekati 0, stok tidak akan habis | `null` | model yang dipakai |
+| `data_tidak_cukup` | riwayat kurang dari 8 minggu, atau pemakaian tercatat hanya di kurang dari 4 minggu | `null` | `tidak_ada` |
+| `tanpa_pemakaian` | pemakaian nol atau sangat rendah: stok diperkirakan tidak habis dalam 365 hari | `null` | model yang dipakai |
 
 **Penting untuk antarmuka (Full Stack):** `perkiraan_sisa_hari` bisa `null`. Tampilkan pesan sesuai `status`, misalnya "data belum cukup" atau "tidak ada pemakaian".
+
+`sudah_dievaluasi` bernilai `true` jika obat termasuk daftar yang dipakai saat evaluasi model (`obat` di `model_config.json`), dan `false` jika belum pernah diuji (hanya muncul jika `tolak_obat_di_luar_daftar` diubah menjadi `false`, lihat bagian Cara kerja). Antarmuka boleh memberi catatan "belum diuji" untuk nilai `false`.
 
 ### Format error (seragam)
 
@@ -153,15 +160,18 @@ Contoh lengkap (51 baris riwayat): `contoh/predict_etadex.json`.
 |---|---|---|
 | Obat tidak ada di daftar model | 404 | `HTTP_404` |
 | Body tidak valid (field hilang, riwayat kosong, nilai negatif, dsb.) | 422 | `INPUT_TIDAK_VALID` (dengan `detail`) |
+| Kunci akses salah atau hilang (hanya jika `API_KEY` diisi) | 401 | `HTTP_401` |
 
 ---
 
 ## Cara kerja prediksi
 
 1. **Seri mingguan.** Pemakaian harian dijumlahkan per blok 7 hari, dihitung mundur dari `tanggal_acuan`, sehingga minggu terakhir tidak pernah parsial. Hari tanpa catatan dihitung 0.
-2. **Cek kecukupan data.** Kurang dari 8 minggu → `data_tidak_cukup`.
+2. **Cek kecukupan data.** Kurang dari 8 minggu, atau pemakaian > 0 hanya tercatat di kurang dari 4 minggu → `data_tidak_cukup`. (Pemakaian nol sama sekali selama 8 minggu atau lebih adalah `tanpa_pemakaian`, bukan data kurang.)
 3. **Ramalan minggu depan.** Memakai model yang tertulis di `app/model_config.json` (saat ini `ses`).
-4. **Sisa hari.** `stok_saat_ini / (ramalan_mingguan / 7)`, dibulatkan ke bawah.
+4. **Sisa hari.** `stok_saat_ini / (ramalan_mingguan / 7)`, dibulatkan ke bawah. Hasil di atas 365 hari tidak dianggap bermakna dan dikembalikan sebagai `tanpa_pemakaian`.
+
+Batas-batas ini (`min_minggu`, `min_minggu_berpemakaian`, `batas_hari`) punya nilai bawaan di `app/forecast.py` dan bisa ditimpa lewat `model_config.json`. Perhatian: notebook menulis ulang file itu, jadi kunci tambahan akan hilang jika notebook dijalankan lagi.
 
 Model yang tersedia di `app/forecast.py`:
 
@@ -178,6 +188,8 @@ Bila statsmodels tidak terpasang atau pelatihan gagal, otomatis dipakai `ma4`. N
 **Mengganti model:** ubah nilai `"model"` di `app/model_config.json` (misalnya `"ma4"`), lalu jalankan ulang server. Tidak perlu mengubah kode.
 
 **Menambah obat:** tambahkan namanya ke daftar `"obat"` di file yang sama. Daftar kosong berarti semua nama obat diterima.
+
+**Obat di luar daftar:** bawaannya ditolak 404 (obat belum pernah dievaluasi). Daftar itu hanya penjaga pintu dan tidak dipakai untuk melatih apa pun; model dihitung ulang dari riwayat yang dikirim pada tiap permintaan. Untuk menerima semua obat, tambahkan `"tolak_obat_di_luar_daftar": false` di `model_config.json` (atau kosongkan daftar). Jawaban lalu memuat `sudah_dievaluasi: false` untuk obat di luar daftar.
 
 ---
 
@@ -234,9 +246,9 @@ Tabel lengkap per obat: `ml/regresi/hasil_perbandingan.csv`. ses dan ets_damped 
 python -m pytest
 ```
 
-Menjalankan 4 uji pada `ml/regresi/tests/` (panjang keluaran, tidak negatif, hasil reproduksibel). Peringatan pandas `dayofweek` pada `model_regresi.py` hanya notifikasi penghentian fitur lama.
+Menjalankan 30 uji otomatis: `tests/test_api.py` (endpoint, validasi, kunci akses, sakelar daftar obat), `tests/test_forecast.py` (seri mingguan, aturan data kurang, batas hasil), dan `ml/regresi/tests/` (model Random Forest).
 
-Pengujian endpoint dilakukan manual lewat `/docs` dan dicatat di worksheet pengujian:
+Skenario pengujian endpoint yang juga dicatat di worksheet pengujian (semuanya sudah ada di `tests/test_api.py`):
 
 | No | Skenario | Hasil yang diharapkan |
 |---|---|---|
@@ -256,7 +268,7 @@ Web Service dihubungkan ke repo GitHub, dengan pengaturan:
 | Runtime | Python 3 |
 | Build command | `pip install -r requirements.txt` |
 | Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack |
+| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack; `API_KEY` (opsional) = kunci rahasia untuk header `X-API-Key` |
 
 Setelah merge ke `main`, Render membangun ulang otomatis. Uji `/health` lalu `/predict` dengan `contoh/predict_etadex.json` di alamat online. Hasilnya harus sama dengan uji lokal.
 
@@ -265,7 +277,8 @@ Setelah merge ke `main`, Render membangun ulang otomatis. Uji `/health` lalu `/p
 ## Keterbatasan dan langkah berikutnya
 
 - Evaluasi memakai data dummy tanpa pola waktu. Hasil perbandingan model **harus diulang** setelah data asli tersedia: jalankan ulang notebook (isi `DATA_ASLI`) dan `bandingkan_model.py`.
-- Hanya obat pada daftar `obat` di `model_config.json` yang bisa diprediksi.
-- Riwayat minimal 8 minggu; lebih pendek dari itu → `data_tidak_cukup`.
+- Bawaannya hanya obat pada daftar `obat` di `model_config.json` yang bisa diprediksi (bisa diubah, lihat Cara kerja).
+- Riwayat minimal 8 minggu dengan pemakaian di sedikitnya 4 minggu; kurang dari itu → `data_tidak_cukup`.
+- Hasil di atas 365 hari dikembalikan sebagai `tanpa_pemakaian`.
 - Prediksi memakai laju pemakaian rata-rata. Lonjakan musiman atau stok masuk di masa depan tidak dimodelkan.
 - Render paket gratis tidur saat sepi, jadi respons pertama bisa lambat.

@@ -23,3 +23,6 @@ class PredictResponse(BaseModel):
     perkiraan_sisa_hari: Optional[int]  # None jika status bukan "ok"
     model: str
     status: str  # "ok" | "data_tidak_cukup" | "tanpa_pemakaian"
+    # True jika obat ini termasuk daftar yang dipakai saat evaluasi model (model_config.json).
+    # False berarti model belum pernah diuji pada obat ini (hasilnya tetap dihitung bila diizinkan).
+    sudah_dievaluasi: bool = False

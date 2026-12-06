@@ -7,3 +7,9 @@ __pycache__/
 *.png
 data/raw/
 .ipynb_checkpoints/
+
+# Data asli apotek dan hasil olahan: jangan diunggah. Data dummy resmi dikecualikan.
+*.xlsx
+!notebooks/Data dummy stok obat.xlsx
+notebooks/data_bersih.csv
+notebooks/seri_mingguan.csv
