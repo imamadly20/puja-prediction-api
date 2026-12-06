@@ -6,11 +6,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.routers import predict
+from app.routers import predict, ringkasan
 
 load_dotenv()
 
-app = FastAPI(title="API Prediksi Stok Apotek Puja", version="0.1.0")
+app = FastAPI(title="API Prediksi Stok Apotek Puja", version="0.3.0")
 
 origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
@@ -45,3 +45,4 @@ def health():
 
 
 app.include_router(predict.router)
+app.include_router(ringkasan.router)

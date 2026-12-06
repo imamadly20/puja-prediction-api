@@ -1,5 +1,13 @@
 # Catatan perubahan
 
+## 0.3.0 (kerangka ringkasan AI)
+
+- **Endpoint baru `POST /ringkasan`** (`app/routers/ringkasan.py`, skema di `app/schemas.py`), dilindungi kunci akses yang sama dengan `/predict`.
+- **`app/ringkasan.py`:** templat tanpa AI, pemeriksa angka (menolak angka yang tidak cocok dengan data), `bangun_prompt`, perakit `buat_ringkasan`
+  (sakelar `RINGKASAN_AI`, cache, cadangan templat), dan `panggil_llm` yang **belum diisi** (tugas Gen AI).
+- `.env.example`: `RINGKASAN_AI=nonaktif`. Versi aplikasi di `main.py` dinaikkan ke 0.3.0 (versi 0.2.0 pada perbaikan sebelumnya belum sempat dinaikkan).
+- 29 uji baru (`tests/test_ringkasan.py`), total 59.
+
 ## 0.2.0 (perbaikan hasil review)
 
 ### Diperbaiki
