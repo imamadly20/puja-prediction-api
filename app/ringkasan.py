@@ -83,12 +83,16 @@ def bangun_prompt(data: dict) -> str:
         "Kamu menulis ringkasan kondisi stok obat untuk pegawai apotek.\n"
         "Aturan:\n"
         "1. Tulis maksimal 3 kalimat dalam bahasa Indonesia yang sederhana.\n"
-        "2. Gunakan hanya obat dan angka pada data di bawah. Jangan menambah obat, angka, "
-        "tanggal, persentase, atau perkiraan lain.\n"
-        '3. Sebut angka hari hanya dalam bentuk "N hari" untuk obat yang punya perkiraan_sisa_hari. '
-        'Sebut jumlah obat hanya dalam bentuk "N obat".\n'
-        "4. Jangan memberi saran medis atau saran pembelian.\n"
-        "5. Jika semua obat berstatus aman, katakan bahwa semua obat aman.\n\n"
+        "2. Sebut nama obat persis seperti di data, beserta statusnya (habis, menipis, atau aman). "
+        "Obat berstatus aman tidak perlu disebut satu per satu.\n"
+        "3. JANGAN menyebut angka sisa_stok sama sekali.\n"
+        '4. Angka yang boleh hanya dua bentuk: "N hari" untuk obat yang punya perkiraan_sisa_hari '
+        '(N harus sama dengan datanya), dan "N obat" untuk jumlah jenis obat pada suatu status.\n'
+        "5. Jangan menambah obat, angka, tanggal, persentase, atau perkiraan lain. "
+        "Jangan memberi saran medis atau saran pembelian.\n"
+        "6. Jika semua obat berstatus aman, tulis persis: Semua obat dalam kondisi aman.\n\n"
+        "Contoh data: obat Alfa (menipis, perkiraan 3 hari), obat Beta (habis), obat Gama (aman).\n"
+        "Contoh jawaban: 1 obat sudah habis: Beta. Alfa menipis dan diperkirakan habis dalam 3 hari.\n\n"
         "Data (JSON):\n"
         + json.dumps(data, ensure_ascii=False)
         + "\n\nRingkasan:"
@@ -96,19 +100,39 @@ def bangun_prompt(data: dict) -> str:
 
 
 # ------------------------------------------------------------------ panggilan model bahasa
-def panggil_llm(data: dict) -> str:
-    """TODO (tugas Gen AI): panggil API model bahasa dan kembalikan teks ringkasan.
+MODEL_BAWAAN = "gemini-3.1-flash-lite"   # ganti lewat variabel GEMINI_MODEL bila namanya berubah
+BATAS_WAKTU_MS = 10_000                    # 10 detik (satuan milidetik)
 
-    Petunjuk:
-    - Susun masukan dengan `bangun_prompt(data)`.
-    - Ikuti dokumentasi resmi penyedia (kini Google AI Studio / Gemini). Nama model dan paket
-      klien cepat berubah, jadi jangan menyalin dari contoh lama. Catat paketnya di requirements.txt.
-    - Ambil kunci dari variabel lingkungan (GEMINI_API_KEY), jangan ditulis di kode.
-    - Pasang batas waktu sekitar 10 detik dan suhu rendah supaya jawaban stabil.
-    - Kembalikan teks saja. Jika terjadi error atau timeout, biarkan exception naik:
-      `buat_ringkasan` otomatis jatuh ke templat.
+
+def _klien():
+    """Buat klien Gemini. Dipisah supaya mudah ditiru (fake) di pengujian tanpa jaringan."""
+    kunci = os.getenv("GEMINI_API_KEY", "").strip()
+    if not kunci:
+        raise RuntimeError("GEMINI_API_KEY belum diisi")
+    from google import genai  # impor di sini: aplikasi tetap jalan bila AI nonaktif
+    from google.genai import types
+
+    return genai.Client(api_key=kunci, http_options=types.HttpOptions(timeout=BATAS_WAKTU_MS))
+
+
+def panggil_llm(data: dict) -> str:
+    """Panggil Gemini API dan kembalikan teks ringkasan.
+
+    Error, timeout, kuota habis, dan jawaban kosong dibiarkan naik sebagai exception;
+    `buat_ringkasan` akan otomatis memakai templat.
     """
-    raise NotImplementedError("panggil_llm belum diisi")
+    from google.genai import types
+
+    klien = _klien()
+    jawab = klien.models.generate_content(
+        model=os.getenv("GEMINI_MODEL", MODEL_BAWAAN),
+        contents=bangun_prompt(data),
+        config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=1024),
+    )
+    teks = (jawab.text or "").strip()
+    if not teks:
+        raise ValueError("Jawaban model kosong")
+    return teks
 
 
 # ------------------------------------------------------------------ perakit
