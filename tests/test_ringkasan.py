@@ -1,3 +1,4 @@
+import logging
 import pytest
 from fastapi.testclient import TestClient
 
@@ -145,3 +146,20 @@ def test_endpoint_memakai_kunci_akses(monkeypatch):
     monkeypatch.setenv("API_KEY", "rahasia")
     assert client.post("/ringkasan", json=DATA).status_code == 401
     assert client.post("/ringkasan", json=DATA, headers={"X-API-Key": "rahasia"}).status_code == 200
+
+# ---- log kegagalan
+def test_kegagalan_ai_dicatat_tanpa_membocorkan_data(monkeypatch, caplog):
+    monkeypatch.setenv("RINGKASAN_AI", "aktif")
+    def rusak(d): raise TimeoutError("rahasia-xyz")
+    with caplog.at_level(logging.WARNING, logger="app.ringkasan"):
+        r.buat_ringkasan(DATA, llm=rusak)
+    log = " ".join(rec.getMessage() for rec in caplog.records)
+    assert "TimeoutError" in log
+    assert "rahasia-xyz" not in log and "Etadex" not in log
+
+
+def test_penolakan_pemeriksa_dicatat(monkeypatch, caplog):
+    monkeypatch.setenv("RINGKASAN_AI", "aktif")
+    with caplog.at_level(logging.WARNING, logger="app.ringkasan"):
+        r.buat_ringkasan(DATA, llm=lambda d: "Etadex diperkirakan habis dalam 3 hari.")
+    assert any("ditolak" in rec.getMessage() for rec in caplog.records)

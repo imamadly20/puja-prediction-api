@@ -1,8 +1,0 @@
--r requirements.txt
-ipykernel
-matplotlib
-openpyxl
-scikit-learn
-pytest
-httpx2
-httpx
