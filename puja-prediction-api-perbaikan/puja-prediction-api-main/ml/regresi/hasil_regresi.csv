@@ -1,9 +1,0 @@
-obat,kelompok,laju_per_hari,setelan,MAE_RF,MAE_MA28,RMSE_RF,RMSE_MA28,rasio_MAE
-Etadex,tinggi,14.63,"leaf=10, depth=None",17.65,16.77,22.46,22.0,1.052
-Carbidu,tinggi,11.59,"leaf=20, depth=None",11.45,11.16,13.82,13.8,1.026
-Scandexon,tinggi,10.44,"leaf=3, depth=None",10.35,11.17,12.23,13.01,0.927
-Dexteem Plus,sedang,2.41,"leaf=20, depth=None",4.89,4.57,9.4,9.65,1.071
-Ometilson 4 mg,sedang,2.16,"leaf=3, depth=None",3.8,4.03,7.67,6.92,0.942
-Betahistine,sedang,1.78,"leaf=10, depth=None",3.43,3.13,6.12,6.41,1.095
-Voltadex,sedang,2.05,"leaf=10, depth=None",3.21,3.93,6.98,7.06,0.818
-Prostanac,rendah,0.71,"leaf=10, depth=None",1.09,0.87,2.07,1.86,1.261

@@ -8,10 +8,12 @@ Yang perlu diisi: fungsi `panggil_llm` (bagian paling bawah dari tugas Gen AI).
 """
 import hashlib
 import json
+import logging
 import os
 import re
 from typing import Callable, Optional
 
+logger = logging.getLogger(__name__)
 SATUAN = r"(?:tab|tablet|kaplet|kapsul|botol|ampul|vial|strip)"
 CACHE: dict[str, str] = {}   # hanya hasil AI yang lolos pemeriksaan
 CACHE_MAKS = 128
@@ -154,6 +156,8 @@ def buat_ringkasan(data: dict, llm: Optional[Callable[[dict], str]] = None) -> d
                     CACHE.pop(next(iter(CACHE)))
                 CACHE[kunci] = teks
                 return {"ringkasan": teks, "sumber": "llm"}
-        except Exception:
-            pass  # error, timeout, kuota habis, dan seterusnya: pakai templat
+            logger.warning("Ringkasan AI ditolak (kosong atau angka tidak cocok), memakai templat.")
+        except Exception as e:
+            # Hanya jenis error yang dicatat, tanpa pesan, data, atau kunci.
+            logger.warning("Ringkasan AI gagal (%s), memakai templat.", type(e).__name__)
     return {"ringkasan": susun_templat(data), "sumber": "templat"}
