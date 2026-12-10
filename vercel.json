@@ -1,0 +1,8 @@
+{
+  "regions": ["sin1"],
+  "functions": {
+    "index.py": {
+      "excludeFiles": "{notebooks/**,ml/**,tests/**,contoh/**,.vscode/**}"
+    }
+  }
+}

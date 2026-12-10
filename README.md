@@ -2,7 +2,7 @@
 
 Layanan FastAPI yang memperkirakan **berapa hari lagi stok obat habis**, berdasarkan stok saat ini dan riwayat pemakaian harian. Bagian dari capstone Asah 2026 (A26-CS168), dikerjakan oleh jalur Gen AI.
 
-- Hosting: Render (paket gratis, tidur setelah ±15 menit tanpa trafik; permintaan pertama setelah tidur butuh 30–60 detik)
+- Hosting: Vercel (fungsi serverless, region Singapura; permintaan pertama setelah lama sepi bisa lebih lambat beberapa detik)
 - Dokumentasi interaktif: `/docs` (Swagger UI)
 - Status: model dilatih/dievaluasi pada **data dummy resmi**; belum ada data asli
 
@@ -16,7 +16,7 @@ Layanan FastAPI yang memperkirakan **berapa hari lagi stok obat habis**, berdasa
 4. [Cara kerja prediksi](#cara-kerja-prediksi)
 5. [Perbandingan model](#perbandingan-model)
 6. [Pengujian](#pengujian)
-7. [Deploy ke Render](#deploy-ke-render)
+7. [Deploy ke Vercel](#deploy-ke-vercel)
 8. [Keterbatasan dan langkah berikutnya](#keterbatasan-dan-langkah-berikutnya)
 
 ---
@@ -48,6 +48,8 @@ puja-prediction-api/
 ├── tests/                   # pytest untuk API dan logika prediksi (test_api.py, test_forecast.py)
 ├── CHANGELOG.md             # catatan perubahan dan alasannya
 ├── pytest.ini
+├── index.py                 # titik masuk untuk Vercel (mengimpor app dari app/main.py)
+├── vercel.json              # region dan file yang dikecualikan dari bundle
 ├── requirements.txt         # dependensi untuk menjalankan API
 ├── requirements-dev.txt     # tambahan untuk notebook dan evaluasi
 └── README.md
@@ -294,18 +296,18 @@ Skenario pengujian endpoint yang juga dicatat di worksheet pengujian (semuanya s
 
 ---
 
-## Deploy ke Render
+## Deploy ke Vercel
 
-Web Service dihubungkan ke repo GitHub, dengan pengaturan:
+Repo GitHub diimpor sebagai project di Vercel (Add New → Project). Vercel mendeteksi FastAPI dari `requirements.txt` dan `index.py`, jadi Build Command dan Output Directory dikosongkan.
 
 | Pengaturan | Nilai |
 |---|---|
-| Runtime | Python 3 |
-| Build command | `pip install -r requirements.txt` |
-| Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack; `API_KEY` (opsional) = kunci rahasia untuk header `X-API-Key` |
+| Framework Preset | FastAPI (atau Other) |
+| Titik masuk | `index.py` (mengimpor `app` dari `app/main.py`) |
+| Region | `sin1` (diatur di `vercel.json`) |
+| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack; `API_KEY` (opsional) = kunci rahasia untuk header `X-API-Key`; `RINGKASAN_AI` = `nonaktif` |
 
-Setelah merge ke `main`, Render membangun ulang otomatis. Uji `/health` lalu `/predict` dengan `contoh/predict_etadex.json` di alamat online. Hasilnya harus sama dengan uji lokal.
+Setiap push ke `main` membangun ulang otomatis. Uji `/health` lalu `/predict` dengan `contoh/predict_etadex.json` di alamat online. Hasilnya harus sama dengan uji lokal.
 
 ---
 
@@ -316,4 +318,4 @@ Setelah merge ke `main`, Render membangun ulang otomatis. Uji `/health` lalu `/p
 - Riwayat minimal 8 minggu dengan pemakaian di sedikitnya 4 minggu; kurang dari itu → `data_tidak_cukup`.
 - Hasil di atas 365 hari dikembalikan sebagai `tanpa_pemakaian`.
 - Prediksi memakai laju pemakaian rata-rata. Lonjakan musiman atau stok masuk di masa depan tidak dimodelkan.
-- Render paket gratis tidur saat sepi, jadi respons pertama bisa lambat.
+- Vercel berjalan serverless: tidak ada penyimpanan lokal yang awet dan cache `/ringkasan` di memori bisa hilang saat instance berganti. Respons pertama setelah lama sepi bisa lebih lambat.
