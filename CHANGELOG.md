@@ -1,12 +1,11 @@
 # Catatan perubahan
 
-## 0.3.0 (kerangka ringkasan AI)
+## 0.4.0 (ringkasan AI memakai Gemini, deploy ke Vercel)
 
-- **Endpoint baru `POST /ringkasan`** (`app/routers/ringkasan.py`, skema di `app/schemas.py`), dilindungi kunci akses yang sama dengan `/predict`.
-- **`app/ringkasan.py`:** templat tanpa AI, pemeriksa angka (menolak angka yang tidak cocok dengan data), `bangun_prompt`, perakit `buat_ringkasan`
-  (sakelar `RINGKASAN_AI`, cache, cadangan templat), dan `panggil_llm` yang **belum diisi** (tugas Gen AI).
-- `.env.example`: `RINGKASAN_AI=nonaktif`. Versi aplikasi di `main.py` dinaikkan ke 0.3.0 (versi 0.2.0 pada perbaikan sebelumnya belum sempat dinaikkan).
-- 29 uji baru (`tests/test_ringkasan.py`), total 59.
+- `panggil_llm` di `app/ringkasan.py` diisi dan memakai model `gemini-3.5-flash-lite` (bisa diganti lewat variabel `GEMINI_MODEL`).
+- `requirements.txt`: ditambah `google-genai`.
+- Ditambah `index.py` dan `vercel.json` untuk deploy ke Vercel (region Singapura).
+- 7 uji baru (`tests/test_ringkasan_llm.py`), total 66.
 
 ## 0.2.0 (perbaikan hasil review)
 

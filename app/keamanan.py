@@ -2,7 +2,7 @@
 
 Jika variabel lingkungan API_KEY diisi, setiap permintaan ke /predict wajib menyertakan
 header `X-API-Key` dengan nilai yang sama. Jika kosong, API terbuka (cocok untuk data dummy).
-/health tidak dilindungi supaya pemeriksaan kesehatan Render tetap berjalan.
+/health tidak dilindungi supaya pemeriksaan kesehatan dari layanan hosting tetap berjalan.
 """
 import os
 import secrets

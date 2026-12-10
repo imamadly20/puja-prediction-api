@@ -2,8 +2,9 @@
 
 Layanan FastAPI yang memperkirakan **berapa hari lagi stok obat habis**, berdasarkan stok saat ini dan riwayat pemakaian harian. Bagian dari capstone Asah 2026 (A26-CS168), dikerjakan oleh jalur Gen AI.
 
-- Hosting: Vercel (fungsi serverless, region Singapura; permintaan pertama setelah lama sepi bisa lebih lambat beberapa detik)
-- Dokumentasi interaktif: `/docs` (Swagger UI)
+- Hosting: Vercel (fungsi serverless, region Singapura)
+- Alamat API: https://puja-prediction-api.vercel.app
+- Dokumentasi interaktif: https://puja-prediction-api.vercel.app/docs (Swagger UI)
 - Status: model dilatih/dievaluasi pada **data dummy resmi**; belum ada data asli
 
 ---
@@ -92,7 +93,8 @@ python -m pip install -r requirements-dev.txt
 | Variabel | Fungsi | Contoh |
 |---|---|---|
 | `ALLOWED_ORIGINS` | Daftar asal (CORS) yang boleh memanggil API, dipisah koma | `http://localhost:3000,https://situs-fullstack.example` |
-| `PORT` | Port server (diisi otomatis oleh Render) | `8000` |
+| `PORT` | Port server untuk menjalankan lokal (tidak dipakai di Vercel) | `8000` |
+| `GEMINI_MODEL` | Nama model Gemini untuk `/ringkasan`. Bawaan `gemini-3.5-flash-lite` (atau nilai `MODEL_BAWAAN` di `app/ringkasan.py`) | `gemini-3.5-flash-lite` |
 | `API_KEY` | Opsional. Jika diisi, `/predict` dan `/ringkasan` wajib menyertakan header `X-API-Key` yang sama. Kosong = API terbuka. `/health` tidak dilindungi | `rahasia-panjang` |
 | `RINGKASAN_AI` | `aktif` memakai model bahasa untuk `/ringkasan`; selain itu (bawaan `nonaktif`) selalu templat tanpa AI. Aktifkan hanya untuk demo dengan data dummy | `nonaktif` |
 | `GEMINI_API_KEY` | Kunci API model bahasa, hanya dibaca jika `RINGKASAN_AI=aktif`. Jangan di-commit | (rahasia) |
@@ -197,7 +199,7 @@ Response 200:
 
 `sumber` bernilai `llm` (disusun model bahasa dan lolos pemeriksaan angka) atau `templat` (tanpa AI). Antarmuka sebaiknya menampilkan penandanya. Error: 422 `INPUT_TIDAK_VALID`, dan 401 jika `API_KEY` diisi.
 
-Aturan: AI hanya aktif jika `RINGKASAN_AI=aktif`. Setiap kegagalan (error, timeout, kuota habis, jawaban kosong, atau angka yang tidak cocok dengan data) otomatis menghasilkan templat, jadi endpoint selalu menjawab 200. Hasil AI yang lolos disimpan sementara (cache) menurut isi data. **Status: `panggil_llm` di `app/ringkasan.py` belum diisi, sehingga saat ini selalu templat.**
+Aturan: AI hanya aktif jika `RINGKASAN_AI=aktif`. Setiap kegagalan (error, timeout, kuota habis, jawaban kosong, atau angka yang tidak cocok dengan data) otomatis menghasilkan templat, jadi endpoint selalu menjawab 200. Hasil AI yang lolos disimpan sementara (cache) menurut isi data. Model yang dipakai: `gemini-3.5-flash-lite` (bisa diganti lewat `GEMINI_MODEL`). Batas waktu panggilan 10 detik; jika habis, hasilnya templat.
 
 ---
 
@@ -305,7 +307,7 @@ Repo GitHub diimpor sebagai project di Vercel (Add New → Project). Vercel mend
 | Framework Preset | FastAPI (atau Other) |
 | Titik masuk | `index.py` (mengimpor `app` dari `app/main.py`) |
 | Region | `sin1` (diatur di `vercel.json`) |
-| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack; `API_KEY` (opsional) = kunci rahasia untuk header `X-API-Key`; `RINGKASAN_AI` = `nonaktif` |
+| Environment | `ALLOWED_ORIGINS` = alamat situs Full Stack; `API_KEY` (opsional) = kunci rahasia untuk header `X-API-Key`; `RINGKASAN_AI` = `aktif` atau `nonaktif`; `GEMINI_API_KEY` = kunci Gemini (rahasia, hanya diisi di Vercel); `GEMINI_MODEL` = `gemini-3.5-flash-lite` |
 
 Setiap push ke `main` membangun ulang otomatis. Uji `/health` lalu `/predict` dengan `contoh/predict_etadex.json` di alamat online. Hasilnya harus sama dengan uji lokal.
 

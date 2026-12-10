@@ -10,7 +10,7 @@ from app.routers import predict, ringkasan
 
 load_dotenv()
 
-app = FastAPI(title="API Prediksi Stok Apotek Puja", version="0.3.0")
+app = FastAPI(title="API Prediksi Stok Apotek Puja", version="0.4.0")
 
 origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
