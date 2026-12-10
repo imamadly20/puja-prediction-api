@@ -102,7 +102,7 @@ def bangun_prompt(data: dict) -> str:
 
 
 # ------------------------------------------------------------------ panggilan model bahasa
-MODEL_BAWAAN = "gemini-3.1-flash-lite"   # ganti lewat variabel GEMINI_MODEL bila namanya berubah
+MODEL_BAWAAN = "gemini-3.5-flash-lite"   # ganti lewat variabel GEMINI_MODEL bila namanya berubah
 BATAS_WAKTU_MS = 10_000                    # 10 detik (satuan milidetik)
 
 
