@@ -11,14 +11,69 @@ Layanan FastAPI yang memperkirakan **berapa hari lagi stok obat habis**, berdasa
 
 ## Isi
 
-1. [Struktur proyek](#struktur-proyek)
-2. [Menjalankan secara lokal](#menjalankan-secara-lokal)
-3. [Kontrak API](#kontrak-api)
-4. [Cara kerja prediksi](#cara-kerja-prediksi)
-5. [Perbandingan model](#perbandingan-model)
-6. [Pengujian](#pengujian)
-7. [Deploy ke Vercel](#deploy-ke-vercel)
-8. [Keterbatasan dan langkah berikutnya](#keterbatasan-dan-langkah-berikutnya)
+1. [Latar belakang dan permasalahan](#latar-belakang-dan-permasalahan)
+2. [Struktur proyek](#struktur-proyek)
+3. [Menjalankan secara lokal](#menjalankan-secara-lokal)
+4. [Kontrak API](#kontrak-api)
+5. [Cara kerja prediksi](#cara-kerja-prediksi)
+6. [Perbandingan model](#perbandingan-model)
+7. [Pengujian](#pengujian)
+8. [Deploy ke Vercel](#deploy-ke-vercel)
+9. [Keterbatasan dan langkah berikutnya](#keterbatasan-dan-langkah-berikutnya)
+
+---
+
+## Latar belakang dan permasalahan
+
+### Masalah yang ingin diselesaikan
+
+Apotek harus menjaga stok obat cukup untuk melayani pembeli, tetapi tidak menumpuk stok berlebih. Dua risikonya berlawanan:
+
+- **Kehabisan stok**: pembeli tidak terlayani dan penjualan hilang.
+- **Kelebihan stok**: modal tertahan dan obat berisiko kedaluwarsa sebelum terjual.
+
+Keputusan kapan harus memesan ulang bergantung pada satu pertanyaan: **"dengan stok sekarang, berapa hari lagi obat ini habis?"** Angka stok saja tidak menjawabnya, karena kecepatan pemakaian tiap obat berbeda dan berubah dari minggu ke minggu. Stok 100 tablet bisa cukup untuk sebulan pada obat yang jarang keluar, tetapi hanya beberapa hari pada obat yang sering keluar. Tanpa perkiraan, pemesanan ulang bergantung pada perkiraan manual dan mudah terlambat atau berlebihan.
+
+### Yang dikerjakan model
+
+Model memperkirakan **sisa hari sampai stok habis** untuk setiap obat, dari dua masukan:
+
+| Masukan | Keluaran |
+|---|---|
+| stok saat ini dan riwayat pemakaian harian | `perkiraan_sisa_hari` (bilangan bulat, atau `null` bila data belum cukup) dan `status` hasil prediksi |
+
+Hasilnya dipakai dashboard untuk menampilkan kondisi tiap obat (`aman`, `menipis`, `habis`, yang ditentukan backend dari angka ini) dan menjadi bahan ringkasan di bagian atas dashboard.
+
+### Cara masalah dirumuskan
+
+Ini adalah masalah **peramalan deret waktu**:
+
+1. Pemakaian harian dijumlahkan per minggu menjadi deret mingguan.
+2. Model meramal pemakaian **minggu depan**.
+3. Sisa hari dihitung dari `stok saat ini / (ramalan mingguan / 7)`, dibulatkan ke bawah.
+
+Pemakaian per minggu dipilih, bukan per hari, karena pemakaian harian obat di apotek berfluktuasi tajam dan banyak hari bernilai nol, sehingga deret mingguan lebih stabil untuk diramal. Rincian langkahnya ada di bagian [Cara kerja prediksi](#cara-kerja-prediksi).
+
+### Pengguna dan penggunaan
+
+API ini dipanggil oleh backend dan dashboard yang dibangun tim Full Stack. Pengguna akhirnya staf apotek yang membaca dashboard untuk memutuskan obat mana yang perlu segera dipesan ulang.
+
+### Ukuran keberhasilan
+
+Model dinilai terhadap **baseline** sederhana (`ma4`, rata-rata pemakaian 4 minggu terakhir) dengan metrik yang sama:
+
+- **MAE, RMSE, dan MASE** pada evaluasi rolling-origin mingguan (notebook).
+- **Galat total 28 hari**, yang paling dekat dengan keluaran "stok habis dalam berapa hari" (`ml/regresi`).
+
+Model dianggap layak dipakai bila tidak lebih buruk dari baseline dan menghasilkan sisa hari yang masuk akal. Hasil perbandingan dan alasan memilih `ses` ada di bagian [Perbandingan model](#perbandingan-model).
+
+### Peran model bahasa (AI)
+
+Selain prediksi, API menyediakan `POST /ringkasan` yang mengubah angka stok dan sisa hari menjadi beberapa kalimat untuk dashboard. **AI hanya menyusun kalimat dari angka yang sudah dihitung backend dan model prediksi; AI tidak memprediksi apa pun.** Angka dalam kalimat diperiksa terhadap data, dan bila ada yang tidak cocok atau AI gagal, hasilnya diganti templat tanpa AI.
+
+### Cakupan dan batasan
+
+Model dievaluasi pada data dummy dan belum pada data asli apotek. Prediksi memakai laju pemakaian rata-rata, tanpa memodelkan musim atau stok masuk di masa depan. Daftar lengkapnya ada di bagian [Keterbatasan dan langkah berikutnya](#keterbatasan-dan-langkah-berikutnya).
 
 ---
 
@@ -285,7 +340,7 @@ Tabel lengkap per obat: `ml/regresi/hasil_perbandingan.csv`. ses dan ets_damped 
 python -m pytest
 ```
 
-Menjalankan 59 uji otomatis: `tests/test_api.py` (endpoint, validasi, kunci akses, sakelar daftar obat), `tests/test_forecast.py` (seri mingguan, aturan data kurang, batas hasil), `tests/test_ringkasan.py` (templat, pemeriksa angka, sakelar, cadangan, cache, endpoint), dan `ml/regresi/tests/` (model Random Forest).
+Menjalankan 70 uji otomatis: `tests/test_api.py` (endpoint, validasi, kunci akses, sakelar daftar obat), `tests/test_forecast.py` (seri mingguan, aturan data kurang, batas hasil), `tests/test_ringkasan.py` (templat, pemeriksa angka, sakelar, cadangan, cache, endpoint), dan `ml/regresi/tests/` (model Random Forest).
 
 Skenario pengujian endpoint yang juga dicatat di worksheet pengujian (semuanya sudah ada di `tests/test_api.py`):
 
